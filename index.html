@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Royal Chess: Online Grandmaster</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #ffcc00;
+            --glass: rgba(0, 0, 0, 0.8);
+            --sq-light: #f0d9b5;
+            --sq-dark: #b58863;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #0a0a0a;
+            background-image: radial-gradient(circle, #1a120b 0%, #050505 100%);
+            color: white; font-family: 'Cinzel', serif; overflow: hidden;
+        }
+
+        /* شاشة البداية BY GOAT */
+        #splash-screen {
+            position: fixed; inset: 0; background: #000; z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 1s ease-out;
+        }
+        .goat-text {
+            font-size: 3rem; color: var(--gold); letter-spacing: 15px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; transform: scale(0.95); }
+            50% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0.5; transform: scale(0.95); }
+        }
+
+        .overlay {
+            position: fixed; inset: 0; z-index: 5000;
+            background: radial-gradient(circle, #1a120b 0%, #000 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: transform 0.6s ease-in-out;
+        }
+
+        .title-glow {
+            font-size: 4rem; color: var(--gold); letter-spacing: 12px;
+            text-shadow: 0 0 20px rgba(255, 204, 0, 0.4); margin-bottom: 40px;
+        }
+
+        .btn-menu {
+            padding: 15px 40px; background: transparent; 
+            border: 1px solid var(--gold); color: var(--gold);
+            font-size: 1.1rem; cursor: pointer; transition: 0.3s;
+            margin: 10px; width: 280px; letter-spacing: 3px;
+            font-family: 'Cinzel', serif;
+            text-decoration: none; text-align: center; display: inline-block;
+        }
+
+        .btn-menu:hover { background: var(--gold); color: black; box-shadow: 0 0 30px var(--gold); }
+        .btn-discord { border-color: #5865F2; color: #5865F2; }
+        .btn-discord:hover { background: #5865F2; color: white; box-shadow: 0 0 30px #5865F2; }
+
+        .input-dark {
+            background: rgba(255,255,255,0.05); border: 1px solid var(--gold);
+            padding: 12px; color: white; font-family: 'Cinzel';
+            text-align: center; width: 250px; margin-bottom: 15px; font-size: 1rem;
+        }
+
+        #game-stage { display: none; width: 100vw; height: 100vh; justify-content: center; align-items: center; perspective: 1500px; }
+        .chess-environment { transform: rotateX(42deg) rotateZ(-8deg); position: relative; }
+        .table-base {
+            background: #1a0f0a; padding: 40px; border: 20px solid #2a1a0a;
+            box-shadow: 0 120px 100px rgba(0,0,0,0.9);
+            background-image: url('https://www.transparenttextures.com/patterns/dark-wood.png');
+        }
+        .board { display: grid; grid-template-columns: repeat(8, 75px); grid-template-rows: repeat(8, 75px); border: 10px solid #000; }
+        .sq { width: 75px; height: 75px; display: flex; justify-content: center; align-items: center; font-size: 55px; cursor: pointer; position: relative; }
+        .sq-light { background: var(--sq-light); }
+        .sq-dark { background: var(--sq-dark); }
+        .piece { transform: rotateX(-42deg) translateY(-10px); filter: drop-shadow(0 12px 8px rgba(0,0,0,0.7)); user-select: none; }
+
+        #chat-box {
+            position: absolute; right: 20px; bottom: 20px; width: 250px; height: 300px;
+            background: var(--glass); border: 1px solid var(--gold); display: flex; flex-direction: column; z-index: 10001;
+        }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 10px; font-size: 0.8rem; font-family: sans-serif; }
+        #chat-input { background: #000; border: none; border-top: 1px solid var(--gold); color: white; padding: 10px; outline: none; }
+
+        .compact-info { position: absolute; top: 25px; left: 25px; background: var(--glass); border: 1px solid var(--gold); padding: 12px 30px; z-index: 10000; }
+        .highlight-move::after { content: ''; position: absolute; inset: 0; background: rgba(255, 204, 0, 0.3); border: 2px solid var(--gold); }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen">
+        <div class="goat-text">BY GOAT</div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <div class="title-glow">ROYAL CHESS</div>
+        <button class="btn-menu" onclick="openLobby()">PLAY 1V1 ONLINE</button>
+        <a href="https://discord.gg/8n4Jkscey5" target="_blank" class="btn-menu btn-discord">JOIN DISCORD</a>
+    </div>
+
+    <div id="lobby-screen" class="overlay" style="transform: translateY(100%);">
+        <div class="title-glow" style="font-size: 2.5rem;">GAME LOBBY</div>
+        <div id="lobby-main" style="text-align: center;">
+            <input type="text" id="player-name" class="input-dark" placeholder="ENTER YOUR NAME"><br>
+            <button class="btn-menu" onclick="createRoom()">HOST MATCH</button>
+            <div style="margin: 20px 0;">
+                <input type="text" id="room-input" class="input-dark" style="width:150px" placeholder="CODE">
+                <button class="btn-menu" style="width:180px" onclick="joinRoom()">JOIN MATCH</button>
+            </div>
+        </div>
+        <div id="wait-area" style="display:none; text-align:center;">
+            <h2 style="color:var(--gold)">ROOM: <span id="room-code-id">---</span></h2>
+            <p id="wait-status">WAITING FOR OPPONENT...</p>
+            <button id="start-match-btn" class="btn-menu" style="display:none; border-color: #00ff00; color:#00ff00" onclick="startGameNow()">START GAME</button>
+        </div>
+        <button class="btn-menu" onclick="location.reload()" style="border:none; font-size:0.8rem;">BACK</button>
+    </div>
+
+    <div id="game-stage">
+        <div class="compact-info">
+            <span style="color:var(--gold); letter-spacing:2px">ONLINE BATTLE</span>
+            <span id="game-timer" style="font-size: 2rem; font-weight: bold; display:block">00:00</span>
+            <div id="turn-display" style="font-size: 0.8rem;">WAITING...</div>
+        </div>
+        <div class="chess-environment">
+            <div class="table-base">
+                <div class="board" id="game-board"></div>
+            </div>
+        </div>
+        <div id="chat-box">
+            <div id="chat-messages"></div>
+            <input type="text" id="chat-input" placeholder="Press Enter to send...">
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                splash.style.opacity = '0';
+                setTimeout(() => splash.style.display = 'none', 1000);
+            }, 3000);
+        });
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDTZUcupu_HRXYwzxTCGV84kzwIk2XklSE",
+            authDomain: "royal-chess-386ab.firebaseapp.com",
+            databaseURL: "https://royal-chess-386ab-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "royal-chess-386ab",
+            appId: "1:1016403495982:web:60751a19f2bd1c919623bf"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let game = new Chess();
+        let myColor = 'w', myName = "Player", gameId = null, selectedSq = null;
+        const moveSfx = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+        const captureSfx = new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3');
+
+        function openLobby() { document.getElementById('lobby-screen').style.transform = 'translateY(0)'; }
+
+        function createRoom() {
+            myName = document.getElementById('player-name').value || "Host";
+            gameId = Math.random().toString(36).substring(2, 8).toUpperCase();
+            myColor = 'w';
+            document.getElementById('lobby-main').style.display = 'none';
+            document.getElementById('wait-area').style.display = 'block';
+            document.getElementById('room-code-id').textContent = gameId;
+            db.ref('rooms/' + gameId).set({ fen: 'start', started: false, players: 1, wName: myName });
+            db.ref('rooms/' + gameId + '/players').on('value', snap => {
+                if(snap.val() === 2) {
+                    document.getElementById('wait-status').textContent = "FRIEND CONNECTED!";
+                    document.getElementById('start-match-btn').style.display = 'block';
+                }
+            });
+            listenChat();
+        }
+
+        function joinRoom() {
+            myName = document.getElementById('player-name').value || "Guest";
+            const code = document.getElementById('room-input').value.toUpperCase();
+            if(!code) return;
+            db.ref('rooms/' + code).once('value', snap => {
+                if(snap.exists() && snap.val().players === 1) {
+                    gameId = code;
+                    myColor = 'b';
+                    db.ref('rooms/' + gameId).update({ players: 2, bName: myName });
+                    document.getElementById('lobby-main').style.display = 'none';
+                    document.getElementById('wait-area').style.display = 'block';
+                    document.getElementById('room-code-id').textContent = gameId;
+                    document.getElementById('wait-status').textContent = "CONNECTED! WAITING...";
+                    db.ref('rooms/' + gameId + '/started').on('value', s => { if(s.val()) initMatch(); });
+                    listenChat();
+                } else { alert("ROOM NOT FOUND"); }
+            });
+        }
+
+        function startGameNow() {
+            db.ref('rooms/' + gameId).update({ started: true });
+            initMatch();
+        }
+
+        function initMatch() {
+            document.querySelectorAll('.overlay').forEach(o => o.style.display = 'none');
+            document.getElementById('game-stage').style.display = 'flex';
+            db.ref('rooms/' + gameId + '/fen').on('value', snap => {
+                if(snap.val() && snap.val() !== game.fen()) {
+                    game.load(snap.val());
+                    moveSfx.play();
+                    render();
+                }
+            });
+            render();
+            startTimer();
+        }
+
+        function listenChat() {
+            db.ref('chats/' + gameId).on('child_added', snap => {
+                const msg = snap.val();
+                const div = document.createElement('div');
+                div.innerHTML = `<b style="color:var(--gold)">${msg.user}:</b> ${msg.text}`;
+                document.getElementById('chat-messages').appendChild(div);
+                document.getElementById('chat-messages').scrollTop = 9999;
+            });
+        }
+
+        document.getElementById('chat-input').onkeypress = (e) => {
+            if(e.key === 'Enter' && e.target.value.trim()) {
+                db.ref('chats/' + gameId).push({ user: myName, text: e.target.value });
+                e.target.value = '';
+            }
+        };
+
+        const pieces = {'p': '♟', 'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'P': '♙', 'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔'};
+
+        function render() {
+            const boardEl = document.getElementById('game-board');
+            boardEl.innerHTML = '';
+            const layout = game.board();
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const data = layout[r][c], id = String.fromCharCode(97 + c) + (8 - r);
+                    const div = document.createElement('div');
+                    div.className = `sq ${(r + c) % 2 === 0 ? 'sq-light' : 'sq-dark'}`;
+                    div.dataset.sq = id;
+                    if(selectedSq === id) div.style.background = "rgba(255,255,0,0.4)";
+                    if (data) {
+                        const p = document.createElement('span');
+                        p.className = 'piece';
+                        p.textContent = pieces[data.color === 'w' ? data.type.toUpperCase() : data.type.toLowerCase()];
+                        p.style.color = data.color === 'w' ? '#fff' : '#111';
+                        div.appendChild(p);
+                    }
+                    div.onclick = () => {
+                        if(game.turn() !== myColor) return;
+                        const move = game.move({from: selectedSq, to: id, promotion: 'q'});
+                        if(move) {
+                            if(move.captured) captureSfx.play(); else moveSfx.play();
+                            render(); 
+                            db.ref('rooms/' + gameId).update({ fen: game.fen() });
+                            selectedSq = null;
+                        } else {
+                            selectedSq = id; render(); highlight(id);
+                        }
+                    };
+                    boardEl.appendChild(div);
+                }
+            }
+            document.getElementById('turn-display').textContent = game.turn() === myColor ? "YOUR TURN" : "OPPONENT'S TURN";
+        }
+
+        function highlight(id) {
+            const moves = game.moves({square: id, verbose: true});
+            document.querySelectorAll('.sq').forEach(s => {
+                if(moves.some(m => m.to === s.dataset.sq)) s.classList.add('highlight-move');
+            });
+        }
+
+        function startTimer() {
+            let s = 0;
+            setInterval(() => {
+                if(!game.game_over()) {
+                    s++;
+                    const m = Math.floor(s/60).toString().padStart(2,'0'), sec = (s%60).toString().padStart(2,'0');
+                    document.getElementById('game-timer').textContent = `${m}:${sec}`;
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
